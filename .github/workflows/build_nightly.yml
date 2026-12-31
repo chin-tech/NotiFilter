@@ -42,7 +42,10 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
         run: |
           echo "${KEYSTORE}" | base64 -d > apksign.keystore
-          ${ANDROID_HOME}/build-tools/34.0.0/apksigner sign --ks apksign.keystore --ks-pass env:SIGNING_STORE_PASSWORD "app/NotiFilter_nightly.apk"
+          APKSIGNER="$(ls -d "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          "${APKSIGNER}" sign --ks apksign.keystore --ks-pass env:SIGNING_STORE_PASSWORD "app/NotiFilter_nightly.apk"
+          "${APKSIGNER}" verify "app/NotiFilter_nightly.apk"
+          rm -f apksign.keystore
 
       - name: Move mapping
         run: mv app/build/outputs/mapping/nightly/mapping.txt app/NotiFilter_mapping_nightly.txt
