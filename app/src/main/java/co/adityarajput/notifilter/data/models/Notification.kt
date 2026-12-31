@@ -42,7 +42,9 @@ data class Notification(
 ) {
     constructor(sbn: StatusBarNotification, id: Int = 0) : this(
         sbn.notification.extras.getString("android.title") ?: "",
-        sbn.notification.extras.getCharSequence("android.text")?.toString() ?: "",
+        sbn.notification.extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
+            ?: sbn.notification.extras.getCharSequence("android.text")?.toString()
+            ?: "",
         sbn.packageName, sbn.postTime, id = id,
     )
 

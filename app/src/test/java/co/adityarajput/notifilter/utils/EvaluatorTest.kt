@@ -2,6 +2,7 @@ package co.adityarajput.notifilter.utils
 
 import co.adityarajput.notifilter.data.models.Notification
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -61,5 +62,21 @@ class EvaluatorTest {
                 it.evaluateAgainst(null)
             }
         }
+    }
+
+    @Test
+    fun Evaluator_evaluateWithCaptures() {
+        val (matched, captures) =
+            """and(titleMatches("Poll (?<stage>\w+)"), contentMatches("pronounce (\w) as (\w+)"))"""
+                .evaluateWithCaptures(pollResultNotification)
+
+        assertTrue(matched)
+        assertEquals("finale", captures.named["stage"])
+        assertEquals("finale", captures.titleNamed["stage"])
+        assertEquals("finale", captures.indexed[1])
+        assertEquals("Z", captures.indexed[2])
+        assertEquals("Zed", captures.indexed[3])
+        assertEquals("Z", captures.contentIndexed[1])
+        assertEquals("Zed", captures.contentIndexed[2])
     }
 }

@@ -854,18 +854,11 @@ private fun ColumnScope.ActionPage(viewModel: UpsertFilterViewModel) {
                         disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                 )
-                Text(
-                    AnnotatedString.fromHtml(
-                        stringResource(R.string.notification_template_advice),
-                        TextLinkStyles(
-                            SpanStyle(
-                                MaterialTheme.colorScheme.primary,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ),
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Normal,
+                TemplateHelpSection()
+                TemplatePreviewSection(
+                    viewModel = viewModel,
+                    titleTemplate = action.titleTemplate,
+                    contentTemplate = action.contentTemplate,
                 )
                 if (!hasPermissions.getValue(Permission.POST_NOTIFICATIONS)) {
                     ErrorText(R.string.replace_notifications_description)
@@ -906,18 +899,10 @@ private fun ColumnScope.ActionPage(viewModel: UpsertFilterViewModel) {
                         disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                 )
-                Text(
-                    AnnotatedString.fromHtml(
-                        stringResource(R.string.notification_template_advice),
-                        TextLinkStyles(
-                            SpanStyle(
-                                MaterialTheme.colorScheme.primary,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ),
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Normal,
+                TemplateHelpSection()
+                TemplatePreviewSection(
+                    viewModel = viewModel,
+                    speechTemplate = action.speechTemplate,
                 )
                 val testTtsSentence = stringResource(R.string.test_tts_sentence)
                 val ttsNotAvailable = stringResource(R.string.tts_not_available)
@@ -1024,6 +1009,132 @@ private fun ColumnScope.ActionPage(viewModel: UpsertFilterViewModel) {
                 Text(
                     stringResource(R.string.prompt_log_widget),
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateHelpSection() {
+    var expanded by remember { mutableStateOf(false) }
+
+    Text(
+        AnnotatedString.fromHtml(
+            stringResource(R.string.notification_template_advice),
+            TextLinkStyles(
+                SpanStyle(
+                    MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                ),
+            ),
+        ),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Normal,
+    )
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        ),
+    ) {
+        Column(
+            Modifier.padding(dimensionResource(R.dimen.padding_medium)),
+            Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                Arrangement.SpaceBetween,
+                Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.template_guide_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    if (expanded) "▲" else "▼",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            AnimatedVisibility(expanded) {
+                Text(
+                    stringResource(R.string.template_guide_body),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplatePreviewSection(
+    viewModel: UpsertFilterViewModel,
+    titleTemplate: String? = null,
+    contentTemplate: String? = null,
+    speechTemplate: String? = null,
+) {
+    val sampleNotification = viewModel.state.values.notification ?: return
+    val captures = remember(
+        sampleNotification,
+        viewModel.state.values.regexTarget,
+        viewModel.state.values.queryPattern,
+        viewModel.state.values.secondaryQueryPattern,
+    ) {
+        try {
+            viewModel.state.values.toFilter().extractCapturesFrom(sampleNotification)
+        } catch (_: Exception) {
+            RegexCaptures()
+        }
+    }
+
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(
+            Modifier.padding(dimensionResource(R.dimen.padding_medium)),
+            Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+        ) {
+            Text(
+                stringResource(R.string.template_preview),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (titleTemplate != null) {
+                val renderedTitle = titleTemplate.replaceWithNotificationData(
+                    sampleNotification, viewModel.allPackages, captures,
+                )
+                val renderedContent = (contentTemplate ?: "").replaceWithNotificationData(
+                    sampleNotification, viewModel.allPackages, captures,
+                )
+                if (renderedTitle.isNotEmpty()) {
+                    Text(
+                        renderedTitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (renderedContent.isNotEmpty()) {
+                    Text(
+                        renderedContent,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Normal,
+                    )
+                }
+            } else if (speechTemplate != null) {
+                Text(
+                    speechTemplate.replaceWithNotificationData(
+                        sampleNotification, viewModel.allPackages, captures,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Normal,
                 )
             }

@@ -30,8 +30,8 @@ NotiFilter listens to all device notifications and quietly manages those that ma
     8. Play an alert 🔔
     9. Disable DND mode 🔊
     10. Remove after a delay ⏲️
-    11. Replace with a custom notification 📝
-    12. Read it aloud 🗣
+    11. Replace with a custom notification (supports notification data and regex capture groups) 📝
+    12. Read it aloud (supports notification data and regex capture groups) 🗣
 - **Schedule** - Choose when filters run (e.g. only during work hours) and how often (i.e. apply a
   filter-level cooldown) ⏰
 - **History** - Recently filtered notifications are stored locally, for reference and retrieval 🧾
@@ -47,6 +47,35 @@ NotiFilter listens to all device notifications and quietly manages those that ma
 
 Refer to the [wiki](https://github.com/BURG3R5/NotiFilter/wiki) for instructions, examples, tips,
 and FAQs.
+
+### Notification Templates & Regex Captures
+
+The **Replace with custom notification** and **Read content aloud** actions support placeholders in
+their templates to insert fields from the original notification or parts extracted via regex capture
+groups from your filter's pattern:
+
+| Placeholder | Value |
+| --- | --- |
+| `${app}` | App name |
+| `${title}` | Original notification title |
+| `${content}` | Original notification content (uses expanded `bigText` when available) |
+| `${postTime}` | Notification timestamp |
+| `${package}` | App package name |
+| `${0}` | Entire regex match |
+| `${1}`, `${2}`, … | Numbered regex capture groups `(...)` |
+| `${name}` | Named regex capture groups `(?<name>...)` |
+| `${title.1}`, `${content.1}` | Numbered capture group specifically from the title or content match |
+| `${title.name}`, `${content.name}` | Named capture group specifically from the title or content match |
+
+#### Example: Amazon Locker pickup code
+
+- **Pattern** (content or title/content): `enter code (\d+)` *(or named: `enter code (?<code>\d+)`)*
+- **Title template**: `Amazon Locker - ${1}` *(or `Amazon Locker - ${code}`)*
+- **Content template**: *(leave blank, or capture another group like `Pick up by (\d+/\d+/\d+)` → `Pick up by ${2}`)*
+
+For **title and content** (`AND`) or **expression** filters, numbered groups `${1}`, `${2}`, … are
+numbered across matching patterns in order (title first, then content), or you can target them
+explicitly with `${title.1}`, `${content.1}`, `${title.name}`, or `${content.name}`.
 
 ## Verification
 

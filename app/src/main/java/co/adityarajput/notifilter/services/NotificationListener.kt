@@ -368,22 +368,26 @@ class NotificationListener : NotificationListenerService() {
             is Action.REPLACE -> {
                 createReplaceNotificationChannel(filter.id)
                 val allPackages = Cache.getAllPackages(packageManager)
+                val captures = filter.extractCapturesFrom(notification)
+                val replacedTitle = filter.action.titleTemplate.replaceWithNotificationData(
+                    notification, allPackages, captures,
+                )
+                val replacedContent = filter.action.contentTemplate.replaceWithNotificationData(
+                    notification, allPackages, captures,
+                )
 
                 cancelNotification(sbn.key)
                 notificationManager.notify(
                     Constants.getReplaceNotificationId(filter.id),
                     NotificationCompat
                         .Builder(this, Constants.getReplaceNotificationChannelId(filter.id))
-                        .setContentTitle(
-                            filter.action.titleTemplate.replaceWithNotificationData(
-                                notification, allPackages,
-                            ),
-                        )
-                        .setContentText(
-                            filter.action.contentTemplate.replaceWithNotificationData(
-                                notification, allPackages,
-                            ),
-                        )
+                        .setContentTitle(replacedTitle)
+                        .setContentText(replacedContent)
+                        .apply {
+                            if (replacedContent.isNotEmpty()) {
+                                setStyle(NotificationCompat.BigTextStyle().bigText(replacedContent))
+                            }
+                        }
                         .setAutoCancel(sbn.notification.flags and FLAG_AUTO_CANCEL != 0)
                         .setSmallIcon(R.drawable.notifications_off)
                         .setContentIntent(sbn.notification.contentIntent)
@@ -392,10 +396,12 @@ class NotificationListener : NotificationListenerService() {
             }
 
             is Action.READ -> {
+                val captures = filter.extractCapturesFrom(notification)
                 TextToSpeech.speak(
                     filter.action.speechTemplate.replaceWithNotificationData(
                         notification,
                         Cache.getAllPackages(packageManager),
+                        captures,
                     ),
                     sbn.id,
                 )
