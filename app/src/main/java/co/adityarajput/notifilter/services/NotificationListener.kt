@@ -375,6 +375,8 @@ class NotificationListener : NotificationListenerService() {
                 val replacedContent = filter.action.contentTemplate.replaceWithNotificationData(
                     notification, allPackages, captures,
                 )
+                val smallIcon = resolveSmallIcon(this, sbn, filter.action.smallIcon)
+                val largeIcon = resolveLargeIcon(this, sbn, filter.action.largeIcon)
 
                 cancelNotification(sbn.key)
                 notificationManager.notify(
@@ -387,9 +389,12 @@ class NotificationListener : NotificationListenerService() {
                             if (replacedContent.isNotEmpty()) {
                                 setStyle(NotificationCompat.BigTextStyle().bigText(replacedContent))
                             }
+                            if (largeIcon != null) {
+                                setLargeIcon(largeIcon)
+                            }
                         }
                         .setAutoCancel(sbn.notification.flags and FLAG_AUTO_CANCEL != 0)
-                        .setSmallIcon(R.drawable.notifications_off)
+                        .setSmallIcon(smallIcon)
                         .setContentIntent(sbn.notification.contentIntent)
                         .build(),
                 )

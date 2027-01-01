@@ -1,0 +1,2 @@
+• feat: Customize Replace notification status bar icon (original notification icon, built-in presets, or custom image)
+• feat: Customize Replace notification large image (original app icon, original notification image, or custom image)

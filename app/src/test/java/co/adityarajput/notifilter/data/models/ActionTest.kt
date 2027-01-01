@@ -1,6 +1,8 @@
 package co.adityarajput.notifilter.data.models
 
 import co.adityarajput.notifilter.data.models.Action.*
+import co.adityarajput.notifilter.utils.*
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,6 +18,24 @@ class ActionTest {
             REPLACE(
                 $$"${app} said ${title} at ${postTime}.",
                 $$"The description was \"${content}\".",
+            ),
+            REPLACE(
+                $$"Amazon Pkg - ${code}",
+                "",
+                SMALL_ICON_ORIGINAL,
+                LARGE_ICON_APP,
+            ),
+            REPLACE(
+                $$"Amazon Pkg - ${code}",
+                $$"${locker}, pick up soon",
+                NotificationIconPreset.PACKAGE.token,
+                "${ICON_CUSTOM_PREFIX}large_abc123.png",
+            ),
+            REPLACE(
+                "Custom",
+                "Icons",
+                "${ICON_CUSTOM_PREFIX}small_123.png",
+                LARGE_ICON_ORIGINAL,
             ),
             READ($$"${app} said ${title} and added ${content}"),
         )
@@ -49,6 +69,23 @@ class ActionTest {
         // INFO: The (outdated) object form of "DELAY" and "ALERT" should also be supported
         assertEquals(DELAY(), Action.fromString("DELAY"))
         assertEquals(ALERT(2.0), Action.fromString("ALERT"))
+
+        // INFO: Legacy 2-argument REPLACE format without icon fields should remain supported
+        assertEquals(
+            REPLACE($$"Amazon Pkg - ${code}", ""),
+            Action.fromString($$"REPLACE(titleTemplate=Amazon Pkg - ${code}, contentTemplate=)"),
+        )
+        assertEquals(
+            REPLACE("Hello, world", "A, B"),
+            Action.fromString("REPLACE(titleTemplate=Hello, world, contentTemplate=A, B)"),
+        )
+
+        // INFO: Legacy JSON export of REPLACE without icon fields should deserialize with defaults
+        val legacyJson = """{"type":"co.adityarajput.notifilter.data.models.Action.REPLACE","titleTemplate":"Hi","contentTemplate":"Body"}"""
+        assertEquals(
+            REPLACE("Hi", "Body", SMALL_ICON_DEFAULT, LARGE_ICON_NONE),
+            Json.decodeFromString<Action>(legacyJson),
+        )
 
         // INFO: 4 and 4.0 should be treated the same, for actions containing numeric (previously Int, now Double) parameters
         val legacyIntParams = listOf(

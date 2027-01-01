@@ -4,7 +4,10 @@ import android.app.TimePickerDialog
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,14 +17,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -32,6 +40,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.adityarajput.notifilter.R
 import co.adityarajput.notifilter.data.models.*
@@ -854,11 +863,24 @@ private fun ColumnScope.ActionPage(viewModel: UpsertFilterViewModel) {
                         disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     ),
                 )
+                ReplaceIconPickers(
+                    action = action,
+                    targetPackageName = viewModel.state.values.app.packageName
+                        .takeIf { viewModel.state.values.app != Any && viewModel.state.values.app != None },
+                    onUpdate = { updated ->
+                        viewModel.updateForm(
+                            viewModel.state.page,
+                            viewModel.state.values.copy(action = updated),
+                        )
+                    },
+                )
                 TemplateHelpSection()
                 TemplatePreviewSection(
                     viewModel = viewModel,
                     titleTemplate = action.titleTemplate,
                     contentTemplate = action.contentTemplate,
+                    smallIcon = action.smallIcon,
+                    largeIcon = action.largeIcon,
                 )
                 if (!hasPermissions.getValue(Permission.POST_NOTIFICATIONS)) {
                     ErrorText(R.string.replace_notifications_description)
@@ -1017,6 +1039,212 @@ private fun ColumnScope.ActionPage(viewModel: UpsertFilterViewModel) {
 }
 
 @Composable
+private fun ReplaceIconPickers(
+    action: Action.REPLACE,
+    targetPackageName: String?,
+    onUpdate: (Action.REPLACE) -> Unit,
+) {
+    val context = LocalContext.current
+    val iconSaveFailed = stringResource(R.string.icon_save_failed)
+
+    val smallIconPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val saved = saveCustomIcon(context, uri, "small", 128)
+            if (saved != null) {
+                onUpdate(action.copy(smallIcon = saved))
+            } else {
+                Toast.makeText(context, iconSaveFailed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val largeIconPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val saved = saveCustomIcon(context, uri, "large", 256)
+            if (saved != null) {
+                onUpdate(action.copy(largeIcon = saved))
+            } else {
+                Toast.makeText(context, iconSaveFailed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val customSmallBitmap = remember(action.smallIcon) {
+        loadCustomIconBitmap(context, action.smallIcon)
+    }
+    val customLargeBitmap = remember(action.largeIcon) {
+        loadCustomIconBitmap(context, action.largeIcon)
+    }
+    val targetAppBitmap = remember(targetPackageName) {
+        targetPackageName?.let { loadAppLauncherIconBitmap(context, it, 96) }
+    }
+
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
+
+    Column(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+    ) {
+        Text(
+            stringResource(R.string.small_icon_label),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+        ) {
+            FilterChip(
+                selected = action.smallIcon == SMALL_ICON_DEFAULT,
+                onClick = { onUpdate(action.copy(smallIcon = SMALL_ICON_DEFAULT)) },
+                label = { Text(stringResource(R.string.icon_default)) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(R.drawable.notifications_off),
+                        null,
+                        Modifier.size(18.dp),
+                    )
+                },
+                colors = chipColors,
+            )
+            FilterChip(
+                selected = action.smallIcon == SMALL_ICON_ORIGINAL,
+                onClick = { onUpdate(action.copy(smallIcon = SMALL_ICON_ORIGINAL)) },
+                label = { Text(stringResource(R.string.icon_original_notification)) },
+                colors = chipColors,
+            )
+            NotificationIconPreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = action.smallIcon == preset.token,
+                    onClick = { onUpdate(action.copy(smallIcon = preset.token)) },
+                    label = { Text(stringResource(preset.labelRes)) },
+                    leadingIcon = {
+                        Icon(
+                            painterResource(preset.drawableRes),
+                            null,
+                            Modifier.size(18.dp),
+                        )
+                    },
+                    colors = chipColors,
+                )
+            }
+            FilterChip(
+                selected = isCustomIconToken(action.smallIcon),
+                onClick = { smallIconPicker.launch(arrayOf("image/*")) },
+                label = {
+                    Text(
+                        stringResource(
+                            if (isCustomIconToken(action.smallIcon)) R.string.icon_custom_change
+                            else R.string.icon_custom,
+                        ),
+                    )
+                },
+                leadingIcon = customSmallBitmap?.let { bmp ->
+                    {
+                        Image(
+                            bmp.asImageBitmap(),
+                            null,
+                            Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                },
+                colors = chipColors,
+            )
+        }
+        if (isCustomIconToken(action.smallIcon)) {
+            Text(
+                stringResource(R.string.small_icon_hint),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Normal,
+            )
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+    ) {
+        Text(
+            stringResource(R.string.large_icon_label),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+        ) {
+            FilterChip(
+                selected = action.largeIcon == LARGE_ICON_NONE,
+                onClick = { onUpdate(action.copy(largeIcon = LARGE_ICON_NONE)) },
+                label = { Text(stringResource(R.string.icon_none)) },
+                colors = chipColors,
+            )
+            FilterChip(
+                selected = action.largeIcon == LARGE_ICON_APP,
+                onClick = { onUpdate(action.copy(largeIcon = LARGE_ICON_APP)) },
+                label = { Text(stringResource(R.string.icon_original_app)) },
+                leadingIcon = targetAppBitmap?.let { bmp ->
+                    {
+                        Image(
+                            bmp.asImageBitmap(),
+                            null,
+                            Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                },
+                colors = chipColors,
+            )
+            FilterChip(
+                selected = action.largeIcon == LARGE_ICON_ORIGINAL,
+                onClick = { onUpdate(action.copy(largeIcon = LARGE_ICON_ORIGINAL)) },
+                label = { Text(stringResource(R.string.icon_original_image)) },
+                colors = chipColors,
+            )
+            FilterChip(
+                selected = isCustomIconToken(action.largeIcon),
+                onClick = { largeIconPicker.launch(arrayOf("image/*")) },
+                label = {
+                    Text(
+                        stringResource(
+                            if (isCustomIconToken(action.largeIcon)) R.string.icon_custom_change
+                            else R.string.icon_custom,
+                        ),
+                    )
+                },
+                leadingIcon = customLargeBitmap?.let { bmp ->
+                    {
+                        Image(
+                            bmp.asImageBitmap(),
+                            null,
+                            Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                },
+                colors = chipColors,
+            )
+        }
+    }
+}
+
+@Composable
 private fun TemplateHelpSection() {
     var expanded by remember { mutableStateOf(false) }
 
@@ -1078,7 +1306,10 @@ private fun TemplatePreviewSection(
     titleTemplate: String? = null,
     contentTemplate: String? = null,
     speechTemplate: String? = null,
+    smallIcon: String? = null,
+    largeIcon: String? = null,
 ) {
+    val context = LocalContext.current
     val sampleNotification = viewModel.state.values.notification ?: return
     val captures = remember(
         sampleNotification,
@@ -1093,6 +1324,19 @@ private fun TemplatePreviewSection(
         }
     }
 
+    val previewLargeBitmap = remember(largeIcon, sampleNotification.origin) {
+        when {
+            largeIcon == null || largeIcon == LARGE_ICON_NONE -> null
+            largeIcon == LARGE_ICON_APP || largeIcon == LARGE_ICON_ORIGINAL ->
+                loadAppLauncherIconBitmap(context, sampleNotification.origin, 128)
+            isCustomIconToken(largeIcon) -> loadCustomIconBitmap(context, largeIcon)
+            else -> null
+        }
+    }
+    val previewCustomSmallBitmap = remember(smallIcon) {
+        smallIcon?.takeIf { isCustomIconToken(it) }?.let { loadCustomIconBitmap(context, it) }
+    }
+
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1103,11 +1347,41 @@ private fun TemplatePreviewSection(
             Modifier.padding(dimensionResource(R.dimen.padding_medium)),
             Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
         ) {
-            Text(
-                stringResource(R.string.template_preview),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (smallIcon != null) {
+                    val preset = NotificationIconPreset.fromToken(smallIcon)
+                    if (previewCustomSmallBitmap != null) {
+                        Image(
+                            previewCustomSmallBitmap.asImageBitmap(),
+                            null,
+                            Modifier.size(16.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else if (preset != null) {
+                        Icon(
+                            painterResource(preset.drawableRes),
+                            null,
+                            Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    } else if (smallIcon == SMALL_ICON_DEFAULT) {
+                        Icon(
+                            painterResource(R.drawable.notifications_off),
+                            null,
+                            Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.template_preview),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (titleTemplate != null) {
                 val renderedTitle = titleTemplate.replaceWithNotificationData(
                     sampleNotification, viewModel.allPackages, captures,
@@ -1115,19 +1389,41 @@ private fun TemplatePreviewSection(
                 val renderedContent = (contentTemplate ?: "").replaceWithNotificationData(
                     sampleNotification, viewModel.allPackages, captures,
                 )
-                if (renderedTitle.isNotEmpty()) {
-                    Text(
-                        renderedTitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (renderedContent.isNotEmpty()) {
-                    Text(
-                        renderedContent,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Normal,
-                    )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    Arrangement.SpaceBetween,
+                    Alignment.CenterVertically,
+                ) {
+                    Column(
+                        Modifier.weight(1f),
+                        Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+                    ) {
+                        if (renderedTitle.isNotEmpty()) {
+                            Text(
+                                renderedTitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        if (renderedContent.isNotEmpty()) {
+                            Text(
+                                renderedContent,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Normal,
+                            )
+                        }
+                    }
+                    if (previewLargeBitmap != null) {
+                        Image(
+                            previewLargeBitmap.asImageBitmap(),
+                            null,
+                            Modifier
+                                .padding(start = dimensionResource(R.dimen.padding_medium))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
                 }
             } else if (speechTemplate != null) {
                 Text(

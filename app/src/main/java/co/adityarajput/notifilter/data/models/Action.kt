@@ -6,7 +6,9 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import co.adityarajput.notifilter.R
+import co.adityarajput.notifilter.utils.LARGE_ICON_NONE
 import co.adityarajput.notifilter.utils.Logger
+import co.adityarajput.notifilter.utils.SMALL_ICON_DEFAULT
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -74,7 +76,12 @@ sealed class Action {
     ) : Action()
 
     @Serializable
-    data class REPLACE(val titleTemplate: String, val contentTemplate: String) : Action()
+    data class REPLACE(
+        val titleTemplate: String,
+        val contentTemplate: String,
+        val smallIcon: String = SMALL_ICON_DEFAULT,
+        val largeIcon: String = LARGE_ICON_NONE,
+    ) : Action()
 
     @Serializable
     data class READ(val speechTemplate: String) : Action()
@@ -236,6 +243,10 @@ sealed class Action {
                     return DISMISS_STALE(it[1].toDouble())
                 }
 
+                REPLACE_WITH_ICONS_REGEX.matchEntire(value)?.groupValues?.let {
+                    return REPLACE(it[1], it[2], it[3], it[4])
+                }
+
                 REPLACE_REGEX.matchEntire(value)?.groupValues?.let {
                     return REPLACE(it[1], it[2])
                 }
@@ -260,6 +271,11 @@ sealed class Action {
         private val DISTURB_REGEX = Regex("^DISTURB\\(pauseLength=($UNSIGNED_DOUBLE_REGEX)\\)$")
         private val DISMISS_STALE_REGEX =
             Regex("^DISMISS_STALE\\(retentionLength=($UNSIGNED_DOUBLE_REGEX)\\)$")
+        private const val SMALL_ICON_VALUE_REGEX = "(?:default|original|preset:[a-z_]+|custom:[a-zA-Z0-9._-]+)"
+        private const val LARGE_ICON_VALUE_REGEX = "(?:none|app|original|custom:[a-zA-Z0-9._-]+)"
+        private val REPLACE_WITH_ICONS_REGEX = Regex(
+            "^REPLACE\\(titleTemplate=(.*?), contentTemplate=(.*), smallIcon=($SMALL_ICON_VALUE_REGEX), largeIcon=($LARGE_ICON_VALUE_REGEX)\\)$",
+        )
         private val REPLACE_REGEX =
             Regex("^REPLACE\\(titleTemplate=(.*?), contentTemplate=(.*)\\)$")
         private val READ_REGEX = Regex("^READ\\(speechTemplate=(.*?)\\)$")

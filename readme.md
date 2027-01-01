@@ -77,6 +77,13 @@ For **title and content** (`AND`) or **expression** filters, numbered groups `${
 numbered across matching patterns in order (title first, then content), or you can target them
 explicitly with `${title.1}`, `${content.1}`, `${title.name}`, or `${content.name}`.
 
+#### Replacement Notification Icons
+
+When using **Replace with custom notification**, you can customize both icon slots:
+
+- **Status bar icon (monochrome):** Choose **Default**, **Original** (copies the source notification's status bar icon), a built-in vector preset (Package, Message, Mail, Bell, Lock, Star, Alert, Cart), or a **Custom image** (transparent-background PNGs work best).
+- **Notification image (full color):** Choose **None**, **Original app** (the source app's full-color launcher icon), **Original image** (the source notification's large icon, falling back to the app icon), or a **Custom image** picked from your device.
+
 ## Verification
 
 Package ID: `co.adityarajput.notifilter`
